@@ -1,12 +1,20 @@
-const names=['AI校园跑酷','校园冒险记','提示词修复'];
-const places=['校园跑道','穹顶图书馆','星光实验室'];
+const names=['AI校园跑酷','校园冒险记','水果切切乐'];
+const places=['校园跑道','穹顶图书馆','阳光校园餐厅'];
 const rooms=['classroom','reading','labroom'];
-const rules=['自动奔跑，左右换道、向上跳跃、向下滑铲。穿过答案门完成5道知识题，每题10分；终点20分、星币最多15分、每颗心5分。到达终点且至少60分才能解锁下一关。','你将替校园故事中的人物做两次决定。每次负责任的选择得50分，选择会改变后续对话和能力记录。','从素材架点击或拖入模块，调整顺序后可自由改写。五个维度各20分，按实际提交文本评分。'];
+const rules=['自动奔跑，左右换道、向上跳跃、向下滑铲。穿过答案门完成5道知识题，每题10分；终点20分、星币最多15分、每颗心5分。到达终点且至少60分才能解锁下一关。','你将替校园故事中的人物做两次决定。每次负责任的选择得50分，选择会改变后续对话和能力记录。','按住鼠标或用手指划过水果，一笔切开多个可获连击奖励。避开炸弹，漏掉三个目标扣一心（首关免扣）。切开小智问题的正确答案，倒计时结束且达到60分即可通关。'];
+let optimizerState=null;
 const stars=s=>s>=90?3:s>=75?2:s>=60?1:0;
-const storageKey='ai-campus-adventure-v11-play:progress:1';
+const storageKey='ai-campus-adventure-v11-play:progress:1.2';
 const fresh=()=>({history:[],sound:true,reduce:false});
-function load(){try{const current=JSON.parse(localStorage.getItem(storageKey));if(current&&Array.isArray(current.history))return current;
-}catch{}return fresh()}
+function load(){try{
+ for(let key of [storageKey,'ai-campus-adventure-v11-play:progress:1']){
+  let p=JSON.parse(localStorage.getItem(key));if(!p||!Array.isArray(p.history))continue;
+  if(key===storageKey)return p;
+  if(key==='campus-adventure-1'){p.memoryArchive=p.history.filter(x=>x.g===0);p.history=p.history.filter(x=>x.g!==0)}
+  p.promptArchive=(p.promptArchive||[]).concat(p.history.filter(x=>x.g===2));p.history=p.history.filter(x=>x.g!==2);
+  try{localStorage.setItem(storageKey,JSON.stringify(p))}catch{}return p;
+ }
+ }catch{}return fresh()}
 let profile=load(), run=null, game=0, page='home';
 const key=(g,l)=>g+'-'+l;
 function best(g,l){return profile.history.filter(x=>x.g===g&&x.l===l).reduce((m,x)=>Math.max(m,x.score),0)}
@@ -16,14 +24,15 @@ function totals(){let scores=names.flatMap((_,g)=>Array.from({length:10},(_,l)=>
 function save(){try{localStorage.setItem(storageKey,JSON.stringify(profile))}catch{alert('浏览器未能写入存档，本次成绩仅在当前页面保留。')}}
 function shuffled(items){let a=[...items];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function elapsed(){return run?Math.floor((run.time+(run.tick?Date.now()-run.tick:0))/1000):0}
-function context(){let r=run;return {...(r?.g===0?(r.racer?.summary()||r.runner||{}):{}),game_id:r?r.g+1:null,level_id:r?r.l+1:null,current_score:r?.score??null,best_score:r?best(r.g,r.l):null,stars:totals().stars,elapsed_time:elapsed(),wrong_answers:r?.wrong||[],knowledge_tags:r?.tags||[],unlocked_levels:names.map((_,g)=>unlocked(g)+1),original_prompt:r?.original||'',edited_prompt:r?.text||'',score_breakdown:r?.breakdown||[],recommendation:recommendation().map(v=>v+1),completed:totals().done}}
+function context(){let r=run;return {...(optimizerState?{prompt_optimization:optimizerState}:{}),...(r?.g===2?{fruit:r.fruit?.stats||r.fruitStats}:{}),...(r?.g===0?(r.racer?.summary()||r.runner||{}):{}),game_id:r?r.g+1:null,level_id:r?r.l+1:null,current_score:r?.score??null,best_score:r?best(r.g,r.l):null,stars:totals().stars,elapsed_time:elapsed(),wrong_answers:r?.wrong||[],knowledge_tags:r?.tags||[],unlocked_levels:names.map((_,g)=>unlocked(g)+1),original_prompt:r?.original||'',edited_prompt:r?.text||'',score_breakdown:r?.breakdown||[],recommendation:recommendation().map(v=>v+1),completed:totals().done}}
 const synonyms={'机器学习':['从例子里学规律','从样本中学习','从数据中学习'],'AI幻觉':['编出不存在','一本正经地胡说','编造文献'],'语音识别':['语音转文字','听写字幕'],'计算机视觉':['识别图片','看懂图片'],'学术诚信':['论文代写','代写论文'],'隐私保护':['同学的手机号','泄露隐私'],'算法公平':['算法偏见','口音歧视'],'生成式AI':['生成式人工智能']};
 function retrieve(q){const text=q.toLowerCase();return [...BANK.kb].sort((a,b)=>b.name.length-a.name.length).find(k=>[k.name,...(synonyms[k.name]||[])].some(term=>text.includes(term.toLowerCase())))}
 function localAnswer(q){let c=context(),r=run,g=r?.g??game,rec=recommendation(),hit=retrieve(q);if((r?.g===0||(!r&&/跑酷|跳跃|磁铁|换道/.test(q)))){let a=runnerAnswer(q,r);if(a)return a}
  if(/怎么(玩|操作)|规则/.test(q))return r?rules[g]:names.map((v,i)=>v+'：'+rules[i]).join('\n');
  if(/哪一关|推荐/.test(q))return '建议挑战'+names[rec[0]]+'第'+(rec[1]+1)+'关。这一关已经解锁，历史最高 '+best(...rec)+' 分。';
  if(/为什么|错了/.test(q))return r?.wrong.at(-1)||'当前没有记录到错误选择。';
- if(/修改提示词/.test(q)){if(r?.g!==2)return '进入星光实验室后，我可以读取你正在编辑的提示词。';return assess(r.l,r.text).map(d=>d[0]+' '+d[1]+'/20：'+d[2]).join('\n')}
+ if(/修改提示词|优化提示词/.test(q))return optimizerState?.breakdown.length?optimizerState.breakdown.map(d=>d[0]+' '+d[1]+'/20：'+d[2]).join('\n'):'点击“帮我优化提示词”，选择主题，输入原稿和修改稿即可获得五维点评。';
+ if(g===2&&/成绩|总结|提示|连击|炸弹|水果/.test(q)){let s=r?(r.fruit?.stats||r.fruitStats):profile.history.filter(x=>x.g===2).slice(-1)[0]?.fruit;return fruitSummary(s)}
  if(/提示|关卡说明/.test(q)&&r){if(g===0){let k=BANK.kb[BANK.groups[r.l][0]];return k.name+'：'+k.plain+'。例如，'+k.example}if(g===1)return BANK.stories[r.l][10];return '先补充可执行任务，再交代背景：'+BANK.prompts[r.l][4]}
  if(/成绩|总结|薄弱/.test(q))return '已通过 '+c.completed+'/30 关，获得 '+c.stars+'/90 星。'+(r?'本关当前 '+r.score+' 分。':'')+weakness();
  return hit?hit.name+'：'+hit.definition+'。例如，'+hit.example+'。常见误区：'+hit.misconception+'。':'本地知识库暂未命中。可以问“机器学习是什么”，或询问本关规则。'}
