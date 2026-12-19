@@ -6,7 +6,7 @@ function fruitScript(src){return new Promise((ok,no)=>{let el=document.createEle
 function loadFruit(r){
  shell(heading('AI水果切切乐',fruitTitles[r.l])+'<p>'+fruitRules+'</p><div class="chips"><button class="btn primary" id="launchFruit" disabled>正在准备餐厅…</button>'+btn('关卡地图','levels(2)')+'</div>');
  const button=$('#launchFruit');
- if(!fruitLoading)fruitLoading=(async()=>{if(typeof fruitQuestions==='undefined')await fruitScript('fruit/questions.js');if(typeof FruitRound==='undefined')await fruitScript('fruit/game.js');await FruitRound.preload()})().catch(e=>{fruitLoading=null;throw e});
+ if(!fruitLoading)fruitLoading=(async()=>{if(typeof fruitQuestions==='undefined')await fruitScript('fruit/questions.js?v=9073d080687e');if(typeof FruitRound==='undefined')await fruitScript('fruit/game.js?v=3fc0731fe7f3');await FruitRound.preload()})().catch(e=>{fruitLoading=null;throw e});
  fruitLoading.then(()=>{if(run!==r)return;button.disabled=false;button.textContent='开始切水果';button.onclick=()=>{beep();r.tick=Date.now();r.time=0;r.fruit=new FruitRound(r);r.fruit.begin()}}).catch(()=>{if(run!==r)return;button.disabled=false;button.textContent='素材加载失败 · 重试';button.onclick=()=>start(2,r.l)});
 }
 function fruitSummary(s){if(!s)return '开始切水果后，小智会记录本局表现。';let k=s.knowledge;return '第'+s.level+'关切开 '+s.cut+' 个水果，漏掉 '+s.missed+' 个目标，最高连击 '+s.maxCombo+'，误切炸弹 '+s.bombs+' 次，剩余 '+s.lives+' 颗心。知识挑战'+(!k?'尚未开始':k.correct?'答对了「'+k.question+'」':k.done?'未答对，建议复习「'+k.question+'」':'正在作答')+'。'+(s.grade==null?'当前积分 '+s.points+'。':'最终成绩 '+s.grade+' 分。')+(s.bombs?'下一轮可以把长划线停在炸弹前。':s.missed>=3?'优先切即将掉落的目标。':'观察水果的最高点，再沿着相邻水果划过。')}

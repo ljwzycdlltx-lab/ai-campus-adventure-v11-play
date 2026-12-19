@@ -27,7 +27,11 @@ class FruitRound{
   const move=(id,e)=>{if(this.stroke?.id!==id||modal.open)return;let p=point(e),a=this.stroke.last;if(Math.hypot(p.x-a.x,p.y-a.y)<1.5)return;let now=performance.now();if(now-this.stroke.movedAt>400)this.stroke.count=0;this.stroke.movedAt=now;this.slice(a,p);if(!this.stroke)return;this.stroke.last=p;this.trail.push({...a,life:.23},{...p,life:.23});if(this.trail.length>64)this.trail.splice(0,2)};
   if(window.PointerEvent){on(c,'pointerdown',e=>{if(e.button!==0)return;e.preventDefault();begin(e.pointerId,e);try{c.setPointerCapture(e.pointerId)}catch{}});on(c,'pointermove',e=>{let ev=e.getCoalescedEvents?.();for(let p of ev?.length?ev:[e])move(e.pointerId,p)});on(c,'pointerup',e=>{move(e.pointerId,e);if(this.stroke?.id===e.pointerId)this.endStroke()});on(c,'pointercancel',()=>this.endStroke())}
   else{on(c,'touchstart',e=>{e.preventDefault();let t=e.changedTouches[0];begin(t.identifier,t)},{passive:false});on(c,'touchmove',e=>{e.preventDefault();for(let t of Array.from(e.changedTouches))move(t.identifier,t)},{passive:false});on(c,'touchend',()=>this.endStroke());on(c,'touchcancel',()=>this.endStroke())}
-  $('.fruit-pause').onclick=()=>{this.endStroke();pauseGame()};
+  const pauseButton=$('.fruit-pause');
+  const pause=()=>{if(!this.stopped&&!modal.open){this.endStroke();pauseGame()}};
+  if(window.PointerEvent)on(pauseButton,'pointerup',e=>{if(e.pointerType==='touch'){e.preventDefault();pause()}});
+  else on(pauseButton,'touchend',e=>{e.preventDefault();pause()},{passive:false});
+  on(pauseButton,'click',pause);
  }
  stop(){this.stopped=true;cancelAnimationFrame(this.frame);for(let off of this.events||[])off();this.stroke=null}
  endStroke(){this.stroke=null}
